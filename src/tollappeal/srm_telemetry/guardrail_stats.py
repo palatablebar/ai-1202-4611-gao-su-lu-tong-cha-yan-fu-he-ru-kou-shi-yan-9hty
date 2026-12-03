@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 import math
-from typing import Dict, List, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from tollappeal.lane_catalog.contracts import AppealLaneCatalogItem
 from tollappeal.srm_telemetry.contracts import (
@@ -58,6 +58,28 @@ def tol_compute_srm_guardrail(
     tol_at: str,
     tol_srm_lim: float = 6.635,
     tol_err_lim: float = 0.05,
+    tol_region: str = "",
+    tol_region_map: Optional[Dict[str, str]] = None,
+) -> AppealLaneGuardrailSummary:
+    """按双时点统计护栏；给定 tol_region 时仅纳入该 plaza_region 路段的读数，避免跨路段连带熔断。"""
+    tol_scope = tol_region.strip()
+    tol_region_map = tol_region_map or {}
+    tol_scoped = [
+        obs
+        for obs in tol_readings
+        if not tol_scope or tol_region_map.get(obs.lane_id, "") == tol_scope
+    ]
+    return tol_compute_scoped_srm_guardrail(
+        tol_scoped, tol_at, tol_srm_lim, tol_err_lim, tol_region=tol_scope
+    )
+
+
+def tol_compute_scoped_srm_guardrail(
+    tol_readings: Sequence[AppealLaneTelemetryPoint],
+    tol_at: str,
+    tol_srm_lim: float = 6.635,
+    tol_err_lim: float = 0.05,
+    tol_region: str = "",
 ) -> AppealLaneGuardrailSummary:
     tol_cn = 0
     tol_tn = 0
@@ -71,7 +93,7 @@ def tol_compute_srm_guardrail(
                 tol_tf += max(0, tol_obs.tol_arm_fail)
     tol_tot = tol_cn + tol_tn
     if tol_tot == 0:
-        return AppealLaneGuardrailSummary()
+        return AppealLaneGuardrailSummary(tol_scope_region=tol_region)
     tol_exp = tol_tot / 2.0
     tol_chi2 = ((tol_cn - tol_exp) ** 2) / tol_exp + ((tol_tn - tol_exp) ** 2) / tol_exp
     tol_fr = (tol_tf / float(tol_tn)) if tol_tn > 0 else 0.0
@@ -88,6 +110,7 @@ def tol_compute_srm_guardrail(
         tol_fail_rate=tol_fr,
         tol_breached=bool(tol_rs),
         tol_breach_msg=",".join(tol_rs),
+        tol_scope_region=tol_region,
     )
 
 

@@ -58,6 +58,8 @@ class AppealLaneRankingPlan:
     tol_tripped: bool = False
     tol_trip_msg: str = ""
     tol_answer: str = ""
+    tol_scope_region: str = ""
+    tol_breaker_scope: str = ""
 
     def serialize_tol_plan(self) -> Dict[str, Any]:
         return {
@@ -67,5 +69,7 @@ class AppealLaneRankingPlan:
             "experiment_arm": self.tol_exp_arm,
             "breaker_tripped": self.tol_tripped,
             "breaker_reason": self.tol_trip_msg,
+            "breaker_scope": self.tol_breaker_scope,
+            "scope_region": self.tol_scope_region,
             "grounded_answer": self.tol_answer,
         }

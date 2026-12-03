@@ -85,6 +85,10 @@ def load_tol_baseline_seed(
         snapshot_items = []
         for row in payload.get("items", []):
             extra = dict(row.get("extra_meta", {}))
+            # 显式保留通道臂与互斥层，确保种子装载与增量发布进入分流后归入同一实验臂。
+            for meta_key in ("arm", "layer"):
+                if meta_key in row and str(row[meta_key]).strip():
+                    extra[meta_key] = str(row[meta_key]).strip()
             tags = list(row.get("tags", []))
             conn.execute(
                 "INSERT OR REPLACE INTO tol_active_appeals "

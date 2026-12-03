@@ -247,12 +247,19 @@ class AppealLaneRequestHandler(BaseHTTPRequestHandler):
                 return
 
             if route == "/api/v1/breaker/trip":
-                res = self._pipe.trip_tol_breaker(str(body.get("reason", "TOL_MANUAL_TRIP")), at=at)
+                res = self._pipe.trip_tol_breaker(
+                    str(body.get("reason", "TOL_MANUAL_TRIP")),
+                    at=at,
+                    region=str(body.get("region", body.get("plaza_region", ""))),
+                )
                 self._send_tol_json(HTTPStatus.OK, res)
                 return
 
             if route == "/api/v1/breaker/reset":
-                res = self._pipe.reset_tol_breaker(at=at)
+                res = self._pipe.reset_tol_breaker(
+                    at=at,
+                    region=str(body.get("region", body.get("plaza_region", ""))),
+                )
                 self._send_tol_json(HTTPStatus.OK, res)
                 return
 

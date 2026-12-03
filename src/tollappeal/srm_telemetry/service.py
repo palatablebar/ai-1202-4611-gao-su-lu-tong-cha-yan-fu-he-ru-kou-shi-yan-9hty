@@ -85,10 +85,21 @@ class AppealLaneTelemetryService:
             "telemetry_generation": self.current_tol_tel_gen(),
         }
 
-    def resolve_tol_bundle(self, lane_entries: Sequence[AppealLaneCatalogItem], tol_at: str) -> AppealLaneSignalBundle:
+    def resolve_tol_bundle(
+        self,
+        lane_entries: Sequence[AppealLaneCatalogItem],
+        tol_at: str,
+        tol_region: str = "",
+    ) -> AppealLaneSignalBundle:
         tol_readings = self.list_tol_points()
         tol_res = tol_resolve_point_in_time_signals(lane_entries, tol_readings, tol_at)
-        tol_grd = tol_compute_srm_guardrail(tol_readings, tol_at)
+        tol_region_map = {it.lane_id: it.plaza_region for it in lane_entries}
+        tol_grd = tol_compute_srm_guardrail(
+            tol_readings,
+            tol_at,
+            tol_region=tol_region,
+            tol_region_map=tol_region_map,
+        )
         return AppealLaneSignalBundle(
             tol_tel_gen=self.current_tol_tel_gen(),
             tol_active_schema=self.active_tol_schema(),

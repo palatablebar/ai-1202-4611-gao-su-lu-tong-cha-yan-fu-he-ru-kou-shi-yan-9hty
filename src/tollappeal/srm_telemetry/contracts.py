@@ -61,6 +61,7 @@ class AppealLaneGuardrailSummary:
     tol_fail_rate: float = 0.0
     tol_breached: bool = False
     tol_breach_msg: str = ""
+    tol_scope_region: str = ""
 
     def serialize_tol_guardrail(self) -> Dict[str, Any]:
         return {
@@ -71,6 +72,7 @@ class AppealLaneGuardrailSummary:
             "failure_rate": round(self.tol_fail_rate, 6),
             "breached": self.tol_breached,
             "breach_reason": self.tol_breach_msg,
+            "scope_region": self.tol_scope_region,
         }
 
 

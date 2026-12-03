@@ -28,12 +28,13 @@
 - `GET /healthz` → `200 OK`：返回 WAL 模式、各表计数、四维世代与熔断状态。
 - `GET /routes` → `200 OK`：返回全部已注册路由清单。
 - `GET /api/v1/editions` → `200 OK`：返回当前四维世代号与有效 Schema。
-- `GET|POST /api/v1/appeals` → `200 OK`：执行主查询，返回 `routed_entries`、词典解析、可见性决策、召回轨迹、遥测摘要及绑定世代的 `receipt`。
+- `GET|POST /api/v1/appeals` → `200 OK`：执行主查询，返回 `routed_entries`、词典解析、可见性决策、召回轨迹、遥测摘要及绑定世代的 `receipt`。响应另含 `scope_region`、`breaker_scope`（`global` / `region:<路段>` / 空）与护栏 `scope_region`，标识本次分流与熔断作用域。
 - `POST /api/v1/lexicon` → `200 OK` / `400 Bad Request`：写入或更新词典规则并递增 `lexicon` 世代。
 - `POST /api/v1/catalog/stage` → `200 OK`：校验待发布批次，合法行写入暂存表，非法行原样返回至 `rejected`。
 - `POST /api/v1/catalog/publish` → `200 OK` / `409 Conflict`：校验 `expected_generation` 乐观锁后签发新世代。
 - `POST /api/v1/catalog/restore` → `200 OK` / `409 Conflict`：按历史快照恢复主目录并继续递增目录世代号，保留独立禁售约束。
 - `POST /api/v1/restrictions` / `POST /api/v1/grants` / `POST /api/v1/telemetry` → `200 OK`：分别推进 `restriction` / `telemetry` 世代。
+- `POST /api/v1/breaker/trip` / `POST /api/v1/breaker/reset` → `200 OK`：请求体可选 `region`（或 `plaza_region`）。带路段时仅写该路段分域熔断开关 `tol_experiment_breaker:region:<路段>`，不带时写全局开关。跳闸与复位均推进 `restriction` 世代。护栏（SRM 失衡/失败率）越界自动跳闸只作用于查询 `zone` 对应路段，不连带其他路段；全局开关仍可全网停。熔断期间强制对照臂且严格不越权露出实验组，若本区对照入口也被政策停办，返回 `outcome_code=TOL_BREAKER_NO_CONTROL_ENTRY` 与空清单。
 - `GET /api/v1/receipts/<receipt_id>` → `200 OK`（有效） / `409 Conflict`（世代已漂移） / `404 Not Found`。
 - `POST /api/v1/receipts/<receipt_id>/feedback` → `200 OK` / `409 Conflict`（陈旧回执拦截）。
 

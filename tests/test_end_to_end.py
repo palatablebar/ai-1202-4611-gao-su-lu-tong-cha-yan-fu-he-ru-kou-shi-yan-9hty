@@ -188,6 +188,63 @@ class TestAppealLaneEndToEnd(unittest.TestCase):
         st400, _ = self._http("POST", "/api/v1/catalog/stage", {"batch_id": "bad", "rows": "not-a-list"})
         self.assertEqual(st400, 400)
 
+    def test_http_region_scoped_breaker_and_control_only(self) -> None:
+        """华东护栏越界仅熔断华东且只返回对照入口；西南维持正常分流。"""
+        st, east = self._http(
+            "POST",
+            "/api/v1/appeals",
+            {"text": "活鱼水车申诉 水产", "at": "2026-12-02T20:00:00Z", "zone": "华东主线",
+             "subject_id": "driver-8821", "layer": "green_entry"},
+        )
+        self.assertEqual(st, 200)
+        self.assertTrue(east["breaker_tripped"])
+        self.assertEqual(east["breaker_scope"], "region:华东主线")
+        east_ids = {e["lane_id"] for e in east["routed_entries"]}
+        self.assertIn("TOL-1101", east_ids)
+        self.assertNotIn("TOL-1102", east_ids)  # 实验组入口不得越权露出
+        self.assertTrue(all(e.get("assigned_arm") == "control" for e in east["routed_entries"]))
+
+        # 西南不受连带：treatment 主体仍走实验臂。
+        st, west = self._http(
+            "POST",
+            "/api/v1/appeals",
+            {"text": "活鱼水车申诉 水产", "at": "2026-12-02T20:05:00Z", "zone": "西南主线",
+             "subject_id": "driver-9910", "layer": "green_entry"},
+        )
+        self.assertEqual(st, 200)
+        self.assertFalse(west["breaker_tripped"])
+        self.assertEqual(west["breaker_scope"], "")
+
+        # 分域复位后华东恢复正常分流，且复位推进 restriction 世代使旧回执失效。
+        rid = east["receipt"]["receipt_id"]
+        st, chk_before = self._http("GET", f"/api/v1/receipts/{rid}")
+        self.assertFalse(chk_before["valid"])  # 跳闸时已推进世代
+        st, reset = self._http(
+            "POST", "/api/v1/breaker/reset",
+            {"region": "华东主线", "at": "2026-12-02T20:30:00Z"},
+        )
+        self.assertEqual(st, 200)
+        self.assertEqual(reset["scope"], "region:华东主线")
+        st, chk_after = self._http("GET", f"/api/v1/receipts/{rid}")
+        self.assertFalse(chk_after["valid"])
+
+    def test_http_manual_region_trip_does_not_touch_other_region(self) -> None:
+        """手动对指定路段跳闸不影响其他路段。"""
+        st, trip = self._http(
+            "POST", "/api/v1/breaker/trip",
+            {"region": "华东主线", "reason": "OPS_HOLD_EAST", "at": "2026-12-02T12:00:00Z"},
+        )
+        self.assertEqual(st, 200)
+        self.assertEqual(trip["scope"], "region:华东主线")
+        st, west = self._http(
+            "POST",
+            "/api/v1/appeals",
+            {"text": "活鱼水车申诉 水产", "at": "2026-12-02T12:05:00Z", "zone": "西南主线",
+             "subject_id": "driver-9910", "layer": "green_entry"},
+        )
+        self.assertEqual(st, 200)
+        self.assertFalse(west["breaker_tripped"])
+
 
 if __name__ == "__main__":
     unittest.main()

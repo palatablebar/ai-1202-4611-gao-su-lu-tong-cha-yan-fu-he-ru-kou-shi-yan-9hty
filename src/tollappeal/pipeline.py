@@ -44,6 +44,7 @@ class AppealRouterPipeline:
                 "editions": editions.serialize_tol_editions(),
                 "active_schema": self.tol_telemetry.active_tol_schema(),
                 "breaker_tripped": self.tol_ranker.is_tol_breaker_tripped(),
+                "breaker_states": self.tol_ranker.list_tol_breaker_states(),
                 "counts": self.tol_store.fetch_tol_counts(),
             }
 
@@ -79,7 +80,7 @@ class AppealRouterPipeline:
                 visibility,
                 zone,
             )
-            bundle = self.tol_telemetry.resolve_tol_bundle(items, at)
+            bundle = self.tol_telemetry.resolve_tol_bundle(items, at, tol_region=zone)
             plan = self.tol_ranker.rank_tol_candidates(
                 recall_res,
                 items,
@@ -88,6 +89,7 @@ class AppealRouterPipeline:
                 subject_id,
                 layer,
                 at,
+                tol_region=zone,
             )
             slip = self.tol_audit.issue_tol_receipt(
                 parsed,
@@ -102,12 +104,14 @@ class AppealRouterPipeline:
             return {
                 "service": "tollappeal",
                 "evaluated_at": at,
+                "scope_region": plan_data["scope_region"],
                 "outcome_code": plan_data["outcome_code"],
                 "routed_entries": plan_data["routed_entries"],
                 "quota_allocation": plan_data["quota_allocation"],
                 "experiment_arm": plan_data["experiment_arm"],
                 "breaker_tripped": plan_data["breaker_tripped"],
                 "breaker_reason": plan_data["breaker_reason"],
+                "breaker_scope": plan_data["breaker_scope"],
                 "grounded_answer": plan_data["grounded_answer"],
                 "query_analysis": parsed.serialize_tol_query(),
                 "visibility": visibility.serialize_tol_visibility(),
@@ -170,13 +174,13 @@ class AppealRouterPipeline:
         with self.tol_lock:
             return self.tol_telemetry.ingest_tol_point(payload, at)
 
-    def trip_tol_breaker(self, reason: str, at: str) -> Dict[str, Any]:
+    def trip_tol_breaker(self, reason: str, at: str, region: str = "") -> Dict[str, Any]:
         with self.tol_lock:
-            return self.tol_ranker.trip_tol_breaker(reason, at)
+            return self.tol_ranker.trip_tol_breaker(reason, at, tol_region=region)
 
-    def reset_tol_breaker(self, at: str) -> Dict[str, Any]:
+    def reset_tol_breaker(self, at: str, region: str = "") -> Dict[str, Any]:
         with self.tol_lock:
-            return self.tol_ranker.reset_tol_breaker(at)
+            return self.tol_ranker.reset_tol_breaker(at, tol_region=region)
 
     def verify_tol_receipt(self, receipt_id: str) -> Dict[str, Any]:
         with self.tol_lock:
